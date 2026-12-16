@@ -299,23 +299,24 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
 
   setup(); // the built-in list below shows first, then is replaced by the live list
 
-  var cached = null;
-  try { cached = JSON.parse(sessionStorage.getItem('vids') || 'null'); } catch (e) {}
-  if (cached && cached.length) {
-    render(cached);
-  } else {
-    fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/')
-      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
-      .then(function (items) {
-        var files = items
-          .filter(function (i) { return i.type === 'file' && /\.(mp4|webm|m4v)$/i.test(i.name); })
-          .map(function (i) { return i.name; })
-          .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); });
-        try { sessionStorage.setItem('vids', JSON.stringify(files)); } catch (e) {}
-        render(files);
-      })
-      .catch(function () { /* keep the built-in list */ });
+  // Always ask GitHub for the latest list; use the saved copy only if that fails
+  function saved() {
+    try { return JSON.parse(sessionStorage.getItem('vids') || 'null'); } catch (e) { return null; }
   }
+  fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/?t=' + Date.now(), { cache: 'no-store' })
+    .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+    .then(function (items) {
+      var files = items
+        .filter(function (i) { return i.type === 'file' && /\.(mp4|webm|m4v)$/i.test(i.name); })
+        .map(function (i) { return i.name; })
+        .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); });
+      try { sessionStorage.setItem('vids', JSON.stringify(files)); } catch (e) {}
+      render(files);
+    })
+    .catch(function () {
+      var c = saved();
+      if (c && c.length) render(c); // otherwise keep the built-in list
+    });
 
   // Filter videos by type
   var chips = document.querySelectorAll('.chip');

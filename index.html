@@ -86,6 +86,8 @@ h2{font:800 1.75rem/1.1 var(--head);letter-spacing:-.02em;margin:0 0 6px}
 .vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .vwrap.on .video{visibility:hidden}
 
+.vid{display:block;width:100%;aspect-ratio:9/16;max-height:70vh;background:#000;object-fit:contain}
+
 /* Products */
 .thumb{aspect-ratio:16/10;display:grid;place-items:center;font-size:3rem;color:#fff}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -124,21 +126,16 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
   </header>
 
   <!-- ===== VIDEOS =====
-       To add a video: copy one <article> block, then
-       1) replace YOUR_VIDEO_ID with the ID from the YouTube link
-          (youtube.com/watch?v=THIS_PART  or  youtube.com/shorts/THIS_PART)
-       2) set data-type to: ads, explainers, shorts (or make your own type)
-       3) for vertical Shorts keep class="video tall", for normal videos use class="video" -->
+       Videos are files stored in this same GitHub repository (short1.mp4, short2.mp4 ...).
+       To add a video: upload the .mp4 file to the repository, then copy one <article> block below,
+       change the file name in src="..." and edit the title and text. -->
   <section id="videos">
     <h2>Videos</h2>
-    <p class="sub">Videos play as you scroll. Tap the speaker icon for sound.</p>
+    <p class="sub">Videos play as you scroll. Use the sound button in the player to hear them.</p>
 
     <div class="grid" id="video-grid">
       <article class="card" data-type="shorts">
-        <button class="video tall" data-id="65GgraeHM8o" aria-label="Play: AI Short 1">
-          <img src="https://img.youtube.com/vi/65GgraeHM8o/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">
-          <span class="play"></span>
-        </button>
+        <video class="vid" src="short1.mp4#t=0.001" muted loop playsinline controls preload="metadata"></video>
         <div class="body">
           <span class="tag">Short</span>
           <h3>AI Short 1</h3>
@@ -147,10 +144,7 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
       </article>
 
       <article class="card" data-type="shorts">
-        <button class="video tall" data-id="6ctQs_RSsHI" aria-label="Play: AI Short 2">
-          <img src="https://img.youtube.com/vi/6ctQs_RSsHI/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">
-          <span class="play"></span>
-        </button>
+        <video class="vid" src="short2.mp4#t=0.001" muted loop playsinline controls preload="metadata"></video>
         <div class="body">
           <span class="tag">Short</span>
           <h3>AI Short 2</h3>
@@ -159,10 +153,7 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
       </article>
 
       <article class="card" data-type="shorts">
-        <button class="video tall" data-id="xljjJUChxz8" aria-label="Play: AI Short 3">
-          <img src="https://img.youtube.com/vi/xljjJUChxz8/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">
-          <span class="play"></span>
-        </button>
+        <video class="vid" src="short3.mp4#t=0.001" muted loop playsinline controls preload="metadata"></video>
         <div class="body">
           <span class="tag">Short</span>
           <h3>AI Short 3</h3>
@@ -171,10 +162,7 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
       </article>
 
       <article class="card" data-type="shorts">
-        <button class="video tall" data-id="sZC_qgZzrcA" aria-label="Play: AI Short 4">
-          <img src="https://img.youtube.com/vi/sZC_qgZzrcA/hqdefault.jpg" alt="" loading="lazy" onerror="this.remove()">
-          <span class="play"></span>
-        </button>
+        <video class="vid" src="short4.mp4#t=0.001" muted loop playsinline controls preload="metadata"></video>
         <div class="body">
           <span class="tag">Short</span>
           <h3>AI Short 4</h3>
@@ -238,46 +226,22 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
 
 <script>
   // Videos play automatically (muted) when scrolled into view, one at a time.
-  // Tapping a video that is not playing starts it with sound.
-  var current = null;
-  function stop(w) {
-    var f = w.querySelector('iframe');
-    if (f) f.remove();
-    w.classList.remove('on');
-    if (current === w) current = null;
-  }
-  function start(w, sound) {
-    if (w.classList.contains('on')) return;
-    if (current) stop(current);
-    var b = w.querySelector('.video'), id = b.dataset.id;
-    var f = document.createElement('iframe');
-    f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&loop=1&playlist=' + id + (sound ? '' : '&mute=1');
-    f.title = b.getAttribute('aria-label') || 'Video';
-    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-    f.allowFullscreen = true;
-    w.appendChild(f);
-    w.classList.add('on');
-    current = w;
-  }
-  var wraps = [];
-  document.querySelectorAll('.video').forEach(function (b) {
-    var w = document.createElement('div');
-    w.className = 'vwrap';
-    b.parentNode.insertBefore(w, b);
-    w.appendChild(b);
-    wraps.push(w);
-    b.addEventListener('click', function () { start(w, true); });
-  });
+  var vids = document.querySelectorAll('.vid');
   var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
              (navigator.connection && navigator.connection.saveData);
   if ('IntersectionObserver' in window && !calm) {
     var io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
-        if (e.intersectionRatio >= 0.6) start(e.target, false);
-        else if (e.intersectionRatio < 0.2) stop(e.target);
+        if (e.intersectionRatio >= 0.6) {
+          vids.forEach(function (v) { if (v !== e.target) v.pause(); });
+          var p = e.target.play();
+          if (p && p.catch) p.catch(function () {});
+        } else if (e.intersectionRatio < 0.3) {
+          e.target.pause();
+        }
       });
-    }, { threshold: [0, 0.2, 0.6] });
-    wraps.forEach(function (w) { io.observe(w); });
+    }, { threshold: [0, 0.3, 0.6] });
+    vids.forEach(function (v) { io.observe(v); });
   }
 
   // Filter videos by type

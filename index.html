@@ -126,9 +126,10 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
   </header>
 
   <!-- ===== VIDEOS =====
-       Videos are files stored in this same GitHub repository (short1.mp4, short2.mp4 ...).
-       To add a video: upload the .mp4 file to the repository, then copy one <article> block below,
-       change the file name in src="..." and edit the title and text. -->
+       Videos appear AUTOMATICALLY: every .mp4 (or .webm) file in this GitHub repository is added to the page.
+       The file name becomes the title, e.g. diwali-sale-ad.mp4 -> "Diwali Sale Ad".
+       Files are sorted by name, so number them to control the order (short1.mp4, short2.mp4 ...).
+       The four cards below are only a backup that shows if the live list cannot load. -->
   <section id="videos">
     <h2>Videos</h2>
     <p class="sub">Videos play as you scroll. Use the sound button in the player to hear them.</p>
@@ -225,23 +226,95 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
 </main>
 
 <script>
-  // Videos play automatically (muted) when scrolled into view, one at a time.
-  var vids = document.querySelectorAll('.vid');
-  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
-             (navigator.connection && navigator.connection.saveData);
-  if ('IntersectionObserver' in window && !calm) {
-    var io = new IntersectionObserver(function (entries) {
+  // ---- Videos: listed automatically from the GitHub repository ----
+  var OWNER = 'prashantlogs', REPO = 'prashantlogs.github.io';
+  var grid = document.getElementById('video-grid');
+  var io = null;
+
+  function niceTitle(file) {
+    var t = file.replace(/\.[^.]+$/, '').replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim();
+    return t.replace(/\b([a-z])/g, function (m) { return m.toUpperCase(); });
+  }
+
+  function makeCard(file) {
+    var art = document.createElement('article');
+    art.className = 'card';
+    var v = document.createElement('video');
+    v.className = 'vid';
+    v.src = encodeURI(file) + '#t=0.001';
+    v.muted = true; v.loop = true; v.controls = true; v.playsInline = true;
+    v.setAttribute('muted', ''); v.setAttribute('playsinline', '');
+    v.preload = 'metadata';
+    var body = document.createElement('div');
+    body.className = 'body';
+    var tag = document.createElement('span'); tag.className = 'tag'; tag.textContent = 'Video';
+    var h = document.createElement('h3'); h.textContent = niceTitle(file);
+    var p = document.createElement('p'); p.textContent = 'Made with AI.';
+    body.appendChild(tag); body.appendChild(h); body.appendChild(p);
+    art.appendChild(v); art.appendChild(body);
+    return art;
+  }
+
+  // Match each player's shape to its video (vertical Short or wide video)
+  function setup() {
+    var vids = grid.querySelectorAll('.vid');
+    vids.forEach(function (v) {
+      if (v.dataset.ready) return;
+      v.dataset.ready = '1';
+      v.addEventListener('loadedmetadata', function () {
+        if (!v.videoWidth || !v.videoHeight) return;
+        v.style.aspectRatio = v.videoWidth + ' / ' + v.videoHeight;
+        var portrait = v.videoHeight > v.videoWidth;
+        v.style.maxHeight = portrait ? '70vh' : 'none';
+        var tag = v.parentNode.querySelector('.tag');
+        if (tag) tag.textContent = portrait ? 'Short' : 'Video';
+      });
+    });
+
+    // Autoplay (muted) when scrolled into view, one at a time
+    if (io) io.disconnect();
+    var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+               (navigator.connection && navigator.connection.saveData);
+    if (!('IntersectionObserver' in window) || calm) return;
+    io = new IntersectionObserver(function (entries) {
       entries.forEach(function (e) {
         if (e.intersectionRatio >= 0.6) {
-          vids.forEach(function (v) { if (v !== e.target) v.pause(); });
-          var p = e.target.play();
-          if (p && p.catch) p.catch(function () {});
+          vids.forEach(function (o) { if (o !== e.target) o.pause(); });
+          var pr = e.target.play();
+          if (pr && pr.catch) pr.catch(function () {});
         } else if (e.intersectionRatio < 0.3) {
           e.target.pause();
         }
       });
     }, { threshold: [0, 0.3, 0.6] });
     vids.forEach(function (v) { io.observe(v); });
+  }
+
+  function render(files) {
+    if (!files.length) return;
+    grid.innerHTML = '';
+    files.forEach(function (f) { grid.appendChild(makeCard(f)); });
+    setup();
+  }
+
+  setup(); // the built-in list below shows first, then is replaced by the live list
+
+  var cached = null;
+  try { cached = JSON.parse(sessionStorage.getItem('vids') || 'null'); } catch (e) {}
+  if (cached && cached.length) {
+    render(cached);
+  } else {
+    fetch('https://api.github.com/repos/' + OWNER + '/' + REPO + '/contents/')
+      .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+      .then(function (items) {
+        var files = items
+          .filter(function (i) { return i.type === 'file' && /\.(mp4|webm|m4v)$/i.test(i.name); })
+          .map(function (i) { return i.name; })
+          .sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }); });
+        try { sessionStorage.setItem('vids', JSON.stringify(files)); } catch (e) {}
+        render(files);
+      })
+      .catch(function () { /* keep the built-in list */ });
   }
 
   // Filter videos by type

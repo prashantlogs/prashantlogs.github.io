@@ -82,6 +82,10 @@ h2{font:800 1.75rem/1.1 var(--head);letter-spacing:-.02em;margin:0 0 6px}
 }
 .play::before{content:"";margin-left:5px;border-left:20px solid #141A33;border-top:12px solid transparent;border-bottom:12px solid transparent}
 
+.vwrap{position:relative}
+.vwrap iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.vwrap.on .video{visibility:hidden}
+
 /* Products */
 .thumb{aspect-ratio:16/10;display:grid;place-items:center;font-size:3rem;color:#fff}
 .thumb img{width:100%;height:100%;object-fit:cover;display:block}
@@ -116,7 +120,6 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
     <p>I make apps, tools and videos with AI. Here is what I've built so far.</p>
     <div class="btns">
       <a class="btn primary" href="#videos">Watch videos</a>
-      <a class="btn" href="#products">See products</a>
     </div>
   </header>
 
@@ -128,7 +131,7 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
        3) for vertical Shorts keep class="video tall", for normal videos use class="video" -->
   <section id="videos">
     <h2>Videos</h2>
-    <p class="sub">Tap a video to play it.</p>
+    <p class="sub">Videos play as you scroll. Tap the speaker icon for sound.</p>
 
     <div class="grid" id="video-grid">
       <article class="card" data-type="shorts">
@@ -187,7 +190,7 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
        <div class="thumb g1">...</div> with:
        <div class="thumb"><img src="my-screenshot.jpg" alt="Product name screenshot"></div>
        and upload my-screenshot.jpg to the same GitHub repository. -->
-  <section id="products">
+  <section id="products" hidden> <!-- products are hidden for now: delete the word "hidden" to show this section again -->
     <h2>Products</h2>
     <p class="sub">Things I've made with AI.</p>
 
@@ -234,20 +237,48 @@ footer{color:var(--muted);font-size:.9rem;padding-bottom:28px}
 </main>
 
 <script>
-  // Load the YouTube player only when a video is tapped (keeps the page fast on mobile)
-  document.querySelectorAll('.video').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      var f = document.createElement('iframe');
-      f.src = 'https://www.youtube-nocookie.com/embed/' + btn.dataset.id + '?autoplay=1&playsinline=1&rel=0';
-      f.title = btn.getAttribute('aria-label') || 'Video';
-      f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
-      f.allowFullscreen = true;
-      var box = document.createElement('div');
-      box.className = btn.className;
-      box.appendChild(f);
-      btn.replaceWith(box);
-    });
+  // Videos play automatically (muted) when scrolled into view, one at a time.
+  // Tapping a video that is not playing starts it with sound.
+  var current = null;
+  function stop(w) {
+    var f = w.querySelector('iframe');
+    if (f) f.remove();
+    w.classList.remove('on');
+    if (current === w) current = null;
+  }
+  function start(w, sound) {
+    if (w.classList.contains('on')) return;
+    if (current) stop(current);
+    var b = w.querySelector('.video'), id = b.dataset.id;
+    var f = document.createElement('iframe');
+    f.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1&rel=0&loop=1&playlist=' + id + (sound ? '' : '&mute=1');
+    f.title = b.getAttribute('aria-label') || 'Video';
+    f.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+    f.allowFullscreen = true;
+    w.appendChild(f);
+    w.classList.add('on');
+    current = w;
+  }
+  var wraps = [];
+  document.querySelectorAll('.video').forEach(function (b) {
+    var w = document.createElement('div');
+    w.className = 'vwrap';
+    b.parentNode.insertBefore(w, b);
+    w.appendChild(b);
+    wraps.push(w);
+    b.addEventListener('click', function () { start(w, true); });
   });
+  var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+             (navigator.connection && navigator.connection.saveData);
+  if ('IntersectionObserver' in window && !calm) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.intersectionRatio >= 0.6) start(e.target, false);
+        else if (e.intersectionRatio < 0.2) stop(e.target);
+      });
+    }, { threshold: [0, 0.2, 0.6] });
+    wraps.forEach(function (w) { io.observe(w); });
+  }
 
   // Filter videos by type
   var chips = document.querySelectorAll('.chip');
